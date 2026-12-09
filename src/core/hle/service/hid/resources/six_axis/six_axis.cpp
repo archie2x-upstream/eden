@@ -4,7 +4,12 @@
 // SPDX-FileCopyrightText: Copyright 2023 yuzu Emulator Project
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <algorithm>
+#include <array>
+#include <chrono>
+
 #include "common/common_types.h"
+#include "common/logging.h"
 #include "core/core_timing.h"
 #include "hid_core/frontend/emulated_controller.h"
 #include "hid_core/hid_core.h"
@@ -15,6 +20,61 @@
 #include "core/hle/service/hid/resources/six_axis/six_axis.h"
 
 namespace Service::HID {
+
+namespace {
+// game2pi motion probe: what the game is given from each controller's motion
+// sensor. Logs a change of controller type, sensor state or connection at
+// once, then each second with movement (peak > 1.5 g or 1 turn/s) its peaks,
+// and every 10 seconds a heartbeat, so a throw that does not register can be
+// matched against what reached the game.
+struct MotionProbe {
+    std::chrono::steady_clock::time_point window_start{};
+    std::chrono::steady_clock::time_point last_report{};
+    f32 peak_accel = 0.0f;
+    f32 peak_gyro = 0.0f;
+    u32 samples = 0;
+    int type = -1;
+    bool enabled = false;
+    bool connected = false;
+};
+std::array<MotionProbe, 10> motion_probes;
+
+void ProbeMotion(std::size_t index, Core::HID::NpadStyleIndex type, bool enabled,
+                 const Core::HID::SixAxisSensorState* state) {
+    auto& probe = motion_probes[index];
+    const auto now = std::chrono::steady_clock::now();
+    const bool connected = state != nullptr && state->attribute.is_connected.Value() != 0;
+    if (static_cast<int>(type) != probe.type || enabled != probe.enabled ||
+        connected != probe.connected) {
+        LOG_INFO(Service_HID, "motion-probe: npad {} type {} sixaxis {} connected {}", index,
+                 static_cast<int>(type), enabled ? "on" : "off", connected);
+        probe.type = static_cast<int>(type);
+        probe.enabled = enabled;
+        probe.connected = connected;
+    }
+    if (state != nullptr) {
+        probe.peak_accel = std::max(probe.peak_accel, state->accel.Length());
+        probe.peak_gyro = std::max(probe.peak_gyro, state->gyro.Length());
+        ++probe.samples;
+    }
+    if (now - probe.window_start < std::chrono::seconds(1)) {
+        return;
+    }
+    const bool moving = probe.peak_accel > 1.5f || probe.peak_gyro > 1.0f;
+    if (moving || now - probe.last_report >= std::chrono::seconds(10)) {
+        LOG_INFO(Service_HID,
+                 "motion-probe: npad {} type {} sixaxis {} connected {}: {} samples in 1 s, "
+                 "peak accel {:.2f} g, peak gyro {:.2f} turns/s",
+                 index, probe.type, probe.enabled ? "on" : "off", probe.connected,
+                 probe.samples, probe.peak_accel, probe.peak_gyro);
+        probe.last_report = now;
+    }
+    probe.window_start = now;
+    probe.peak_accel = 0.0f;
+    probe.peak_gyro = 0.0f;
+    probe.samples = 0;
+}
+} // namespace
 
 SixAxis::SixAxis(Core::HID::HIDCore& hid_core_, std::shared_ptr<NPad> npad_)
     : ControllerBase{hid_core_}, npad{npad_} {
@@ -145,6 +205,31 @@ void SixAxis::OnUpdate(const Core::Timing::CoreTiming& core_timing) {
                 break;
             default:
                 break;
+            }
+
+            {
+                const Core::HID::SixAxisSensorState* given = nullptr;
+                switch (controller_type) {
+                case Core::HID::NpadStyleIndex::Fullkey:
+                case Core::HID::NpadStyleIndex::Pokeball:
+                    given = &sixaxis_fullkey_state;
+                    break;
+                case Core::HID::NpadStyleIndex::Handheld:
+                    given = &sixaxis_handheld_state;
+                    break;
+                case Core::HID::NpadStyleIndex::JoyconDual:
+                    given = &sixaxis_dual_right_state;
+                    break;
+                case Core::HID::NpadStyleIndex::JoyconLeft:
+                    given = &sixaxis_left_lifo_state;
+                    break;
+                case Core::HID::NpadStyleIndex::JoyconRight:
+                    given = &sixaxis_right_lifo_state;
+                    break;
+                default:
+                    break;
+                }
+                ProbeMotion(i, controller_type, controller.sixaxis_sensor_enabled, given);
             }
 
             sixaxis_fullkey_state.sampling_number =
@@ -284,6 +369,10 @@ Result SixAxis::SetSixAxisEnabled(const Core::HID::SixAxisSensorHandle& sixaxis_
     }
 
     auto& controller = GetControllerFromHandle(sixaxis_handle);
+    LOG_INFO(Service_HID, "motion-probe: game turns sixaxis {} (npad id {}, type {}, device {})",
+             sixaxis_status ? "on" : "off", sixaxis_handle.npad_id,
+             static_cast<int>(sixaxis_handle.npad_type),
+             static_cast<int>(sixaxis_handle.device_index));
     controller.sixaxis_sensor_enabled = sixaxis_status;
     return ResultSuccess;
 }

@@ -9,6 +9,7 @@
 #include <common/scope_exit.h>
 
 #include <ranges>
+#include "common/logging.h"
 #include "common/thread.h"
 #include "common/assert.h"
 #include "hid_core/frontend/emulated_controller.h"
@@ -336,6 +337,8 @@ void EmulatedController::LoadVirtualGamepadParams() {
 }
 
 void EmulatedController::ReloadInput() {
+    // game2pi motion probe: a reload resets the motion state
+    LOG_INFO(Service_HID, "motion-probe: input reloaded for npad {}", static_cast<int>(npad_id_type));
     // If you load any device here add the equivalent to the UnloadInput() function
     LoadDevices();
     for (std::size_t index = 0; index < button_devices.size(); ++index) {
