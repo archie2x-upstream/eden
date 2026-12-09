@@ -78,7 +78,7 @@ NAX::NAX(VirtualFile file_, std::array<u8, 0x10> nca_id)
     u32 hash_len = 0;
     EVP_Digest(nca_id.data(), nca_id.size(), hash.data(), &hash_len, EVP_sha256(), nullptr);
 
-    LOG_DEBUG(Loader, "Decoded {} bytes, nca id {}", hash_len, nca_id);
+    LOG_DEBUG(Loader, "Decoded {} bytes, nca id {}", hash_len, Common::HexToString(nca_id));
 
     status = Parse(std::format("/registered/000000{:02X}/{}.nca", hash[0],
                                Common::HexToString(nca_id, false)));
