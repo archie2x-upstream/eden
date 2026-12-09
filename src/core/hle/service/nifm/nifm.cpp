@@ -682,7 +682,7 @@ void IGeneralService::GetNetworkProfile(HLERequestContext& ctx) {
         wifi.passphrase = {"password"};
         std::memcpy(wifi.ssid.data(), net_state.ssid, wifi.ssid_length);
 
-        LOG_INFO(Service_NIFM, "ssid={} lenght={}", wifi.ssid, wifi.ssid_length);
+        LOG_INFO(Service_NIFM, "ssid={} lenght={}", std::string_view(wifi.ssid.data(), wifi.ssid_length), wifi.ssid_length);
 
         return SfNetworkProfileData{
             .ip_setting_data{

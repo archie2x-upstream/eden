@@ -395,7 +395,7 @@ bool PlaceholderCache::Create(const NcaID& id, u64 size) const {
     u32 hash_len = 0;
     EVP_Digest(id.data(), id.size(), hash.data(), &hash_len, EVP_sha256(), nullptr);
 
-    LOG_DEBUG(Loader, "Decoded {} bytes, nca id {}", hash_len, id);
+    LOG_DEBUG(Loader, "Decoded {} bytes, nca id {}", hash_len, Common::HexToString(id));
 
     const auto dirname = std::format("000000{:02X}", hash[0]);
 
@@ -423,7 +423,7 @@ bool PlaceholderCache::Delete(const NcaID& id) const {
     u32 hash_len = 0;
     EVP_Digest(id.data(), id.size(), hash.data(), &hash_len, EVP_sha256(), nullptr);
 
-    LOG_DEBUG(Loader, "Decoded {} bytes, nca id {}", hash_len, id);
+    LOG_DEBUG(Loader, "Decoded {} bytes, nca id {}", hash_len, Common::HexToString(id));
 
     const auto dirname = std::format("000000{:02X}", hash[0]);
 
