@@ -7,6 +7,7 @@ module;
 #include <algorithm>
 #include <type_traits>
 #include <format>
+#include <thread>
 
 export module common.logging;
 

@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <asm/sigcontext.h>
 #include <atomic>
 #include <signal.h>
 #include <unistd.h>
