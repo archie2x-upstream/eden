@@ -61,6 +61,8 @@ public:
 
     void FlushDeferredClear();
 
+    void DiscardDeferredClear(const Framebuffer* framebuffer);
+
     u64 GetDeviceLocalMemory() const;
 
     u64 GetDeviceMemoryUsage() const;

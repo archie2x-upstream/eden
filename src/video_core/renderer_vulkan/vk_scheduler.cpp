@@ -138,6 +138,7 @@ void Scheduler::BeginRenderPassImpl(const Framebuffer* framebuffer, VkRenderPass
 }
 
 void Scheduler::RealizeDeferredClear() {
+    std::scoped_lock lock{deferred_clear_mutex};
     if (deferred_clear.framebuffer == nullptr) {
         return;
     }
@@ -168,6 +169,7 @@ void Scheduler::RealizeDeferredClear() {
 
 bool Scheduler::DeferColorClear(const Framebuffer* framebuffer, u32 rt_slot,
                                 const VkClearValue& value) {
+    std::scoped_lock lock{deferred_clear_mutex};
     if (IsRenderPassActive()) {
         return false;
     }
@@ -182,6 +184,7 @@ bool Scheduler::DeferColorClear(const Framebuffer* framebuffer, u32 rt_slot,
 }
 
 bool Scheduler::DeferDepthStencilClear(const Framebuffer* framebuffer, const VkClearValue& value) {
+    std::scoped_lock lock{deferred_clear_mutex};
     if (IsRenderPassActive()) {
         return false;
     }
@@ -196,6 +199,7 @@ bool Scheduler::DeferDepthStencilClear(const Framebuffer* framebuffer, const VkC
 }
 
 void Scheduler::FlushDeferredClear() {
+    std::scoped_lock lock{deferred_clear_mutex};
     if (deferred_clear.framebuffer == nullptr) {
         return;
     }
@@ -203,10 +207,20 @@ void Scheduler::FlushDeferredClear() {
     EndRenderPass();
 }
 
-void Scheduler::RequestRenderpass(const Framebuffer* framebuffer) {
+void Scheduler::DiscardDeferredClear(const Framebuffer* framebuffer) {
+    std::scoped_lock lock{deferred_clear_mutex};
     if (deferred_clear.framebuffer == framebuffer) {
-        RealizeDeferredClear();
-        return;
+        deferred_clear = {};
+    }
+}
+
+void Scheduler::RequestRenderpass(const Framebuffer* framebuffer) {
+    {
+        std::scoped_lock lock{deferred_clear_mutex};
+        if (deferred_clear.framebuffer == framebuffer) {
+            RealizeDeferredClear();
+            return;
+        }
     }
     const VkRenderPass renderpass = framebuffer->RenderPass();
     const VkFramebuffer framebuffer_handle = framebuffer->Handle();

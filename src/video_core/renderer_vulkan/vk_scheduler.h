@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <thread>
 #include <utility>
 #include <queue>
@@ -67,6 +68,10 @@ public:
 
     /// Realizes any pending deferred clear before its framebuffer can be moved or freed.
     void FlushDeferredClear();
+
+    /// Drops a pending deferred clear of this framebuffer without recording it.
+    /// Safe to call from threads other than the one recording commands.
+    void DiscardDeferredClear(const Framebuffer* framebuffer);
 
     /// Requests the current execution context to be able to execute operations only allowed outside
     /// of a renderpass.
@@ -307,6 +312,9 @@ private:
     vk::CommandBuffer current_upload_cmdbuf;
 
     DeferredClear deferred_clear;
+    /// Guards deferred_clear: memory unmaps can drop it from another thread. Recursive because
+    /// realizing a clear ends the current render pass, which realizes again.
+    std::recursive_mutex deferred_clear_mutex;
 
     std::unique_ptr<CommandChunk> chunk;
     std::function<void()> on_submit;

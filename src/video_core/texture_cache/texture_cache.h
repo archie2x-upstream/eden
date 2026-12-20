@@ -708,7 +708,7 @@ void TextureCache<P>::UnmapMemory(DAddr cpu_addr, size_t size) {
             UntrackImage(image, id);
         }
         UnregisterImage(id);
-        DeleteImage(id);
+        DeleteImage(id, false, true);
     }
 }
 
@@ -2373,7 +2373,7 @@ void TextureCache<P>::UntrackImage(ImageBase& image, ImageId image_id) {
 }
 
 template <class P>
-void TextureCache<P>::DeleteImage(ImageId image_id, bool immediate_delete) {
+void TextureCache<P>::DeleteImage(ImageId image_id, bool immediate_delete, bool unmapping) {
     ImageBase& image = slot_images[image_id];
     // Unmaps and overlap joins can delete an image mid-decode; its id may be reused.
     // Check every pending decode: a second decode may still be queued after the
@@ -2435,7 +2435,7 @@ void TextureCache<P>::DeleteImage(ImageId image_id, bool immediate_delete) {
         }
     }
     RemoveImageViewReferences(image_view_ids);
-    RemoveFramebuffers(image_view_ids);
+    RemoveFramebuffers(image_view_ids, unmapping);
 
     for (const AliasedImage& alias : image.aliased_images) {
         ImageBase& other_image = slot_images[alias.id];
@@ -2499,13 +2499,21 @@ void TextureCache<P>::RemoveImageViewReferences(std::span<const ImageViewId> rem
 }
 
 template <class P>
-void TextureCache<P>::RemoveFramebuffers(std::span<const ImageViewId> removed_views) {
-    runtime.FlushDeferredClear();
+void TextureCache<P>::RemoveFramebuffers(std::span<const ImageViewId> removed_views,
+                                         bool unmapping) {
+    // An unmap can run on a service thread while the GPU thread records commands, so it must not
+    // record the pending clear. The unmapped images' contents no longer matter: drop the clear.
+    if (!unmapping) {
+        runtime.FlushDeferredClear();
+    }
     auto it = framebuffers.begin();
     while (it != framebuffers.end()) {
         if (it->first.Contains(removed_views)) {
             auto framebuffer_id = it->second;
             ASSERT(framebuffer_id);
+            if (unmapping) {
+                runtime.DiscardDeferredClear(&slot_framebuffers[framebuffer_id]);
+            }
             if (framebuffer_id == last_framebuffer_id) {
                 last_framebuffer_id = {};
                 last_framebuffer_serial = 0;

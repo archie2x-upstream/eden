@@ -385,13 +385,13 @@ private:
     void UntrackImage(ImageBase& image, ImageId image_id);
 
     /// Delete image from the cache
-    void DeleteImage(ImageId image, bool immediate_delete = false);
+    void DeleteImage(ImageId image, bool immediate_delete = false, bool unmapping = false);
 
     /// Remove image views references from the cache
     void RemoveImageViewReferences(std::span<const ImageViewId> removed_views);
 
     /// Remove framebuffers using the given image views from the cache
-    void RemoveFramebuffers(std::span<const ImageViewId> removed_views);
+    void RemoveFramebuffers(std::span<const ImageViewId> removed_views, bool unmapping = false);
 
     /// Mark an image as modified from the GPU
     void MarkModification(ImageBase& image) noexcept;

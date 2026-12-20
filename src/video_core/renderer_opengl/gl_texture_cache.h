@@ -76,6 +76,8 @@ public:
 
     void FlushDeferredClear() {}
 
+    void DiscardDeferredClear(const Framebuffer*) {}
+
     StagingBufferMap UploadStagingBuffer(size_t size, bool deferred = false);
 
     StagingBufferMap DownloadStagingBuffer(size_t size, bool deferred = false);

@@ -1896,6 +1896,10 @@ void TextureCacheRuntime::FlushDeferredClear() {
     scheduler.FlushDeferredClear();
 }
 
+void TextureCacheRuntime::DiscardDeferredClear(const Framebuffer* framebuffer) {
+    scheduler.DiscardDeferredClear(framebuffer);
+}
+
 VkImage TextureCacheRuntime::AcquireMsaaScratchImage(const VkImageCreateInfo& image_ci) {
     const MsaaScratchKey key{
         .format = image_ci.format,
