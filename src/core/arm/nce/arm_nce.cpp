@@ -195,8 +195,9 @@ void ArmNce::LockThread(Kernel::KThread* thread) {
 
 void ArmNce::UnlockThread(Kernel::KThread* thread) {
     auto* thread_params = &thread->GetNativeExecutionParameters();
-    m_guest_ctx.tpidr_el0 = thread_params->tpidr_el0;
-    m_guest_ctx.tpidrro_el0 = thread_params->tpidrro_el0;
+    // RunThread copies the guest TLS registers out to the thread parameters only once the
+    // thread actually runs, so they are not copied back here: after an early return they
+    // still hold a new thread's defaults of zero and would replace its loaded TLS address.
     thread_params->native_context = nullptr;
     UnlockThreadParameters(thread_params);
 }
